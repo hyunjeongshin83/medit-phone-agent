@@ -1,4 +1,4 @@
-# MedIT 폰 에이전트 (v11) 설치 — 한 번만
+# MedIT 폰 에이전트 (v12) 설치 — 한 번만
 
 준비: 안드로이드 11 이상, 와이파이
 
@@ -65,8 +65,8 @@ bash ~/medit_agent.sh "코레일톡에서 12월 21일 서울에서 경주 KTX �
 | 탄산 1캔 | `bash ~/medit_agent.sh --log 탄산 1` |
 | 당 (g, 모르면 1) | `bash ~/medit_agent.sh --log 당 30` |
 | 맥박 78 (직접) | `bash ~/medit_agent.sh --log 맥박 78` |
-| 워치 심박 자동 읽기 | `bash ~/medit_agent.sh --pulse` (삼성 헬스 화면에서 읽음) |
-| 워치 값 한 번에 (맥박·스트레스·혈중 산소·혈관 부하) | `bash ~/medit_agent.sh --vitals` |
+| 워치 심박 자동 읽기 | `bash ~/medit_agent.sh --pulse` (픽셀 워치는 Fitbit 앱, 갤럭시 워치는 삼성 헬스 화면에서 읽음) |
+| 워치 값 한 번에 (맥박·심박 변이·혈중 산소·피부 온도 변화 등) | `bash ~/medit_agent.sh --vitals` |
 | 평소와 비교 보고 (Claude) | `bash ~/medit_agent.sh --report "요즘 괜찮은지"` |
 | 평소와 비교 보고 (GPT) | `bash ~/medit_agent.sh --gpt --report "요즘 괜찮은지"` |
 | 오늘 합계 | `bash ~/medit_agent.sh --today` |
@@ -93,3 +93,8 @@ bash ~/medit_agent.sh "코레일톡에서 12월 21일 서울에서 경주 KTX �
 - 메일·카톡 알림의 인증번호는 숫자를 가려요. 카톡 답장 초안을 만들 때만 그 방의 최근 메시지가 AI로 가요.
 - 성공할 때까지 반복 예매, ChatGPT·Claude 앱을 대신 조작하는 기능은 넣지 않았어요 (각 회사 약관 금지).
 - 비용: Claude Opus 5.5 기준 한 단계 약 1~2센트. 더 싸게: `MEDIT_MODEL=claude-haiku-5-5 bash ~/medit_agent.sh "할 일"`
+
+### 픽셀 워치 (v12)
+- 픽셀 워치 값은 휴대폰의 **Fitbit 앱** 화면에서 읽어요. 워치가 Termux를 쓰는 그 휴대폰의 Fitbit 앱에 연결돼 있어야 해요.
+- Termux는 헬스 커넥트를 직접 읽을 수 없어요(안드로이드 앱 권한이 필요해요). 그래서 화면 글자를 휴대폰 안에서 읽는 방식을 써요.
+- 피부 온도 변화는 술을 마신 뒤 혈관이 넓어질 때 함께 오를 수 있는 값이라, 혈관 확장에 가장 가까운 참고값이에요. 진단은 아니에요.
