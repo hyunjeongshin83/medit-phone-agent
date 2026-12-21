@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # =============================================================
-#  MedIT 폰 에이전트 v4 (2026-12-21)  — Termux 전용
+#  MedIT 폰 에이전트 v5 (2026-12-21)  — Termux 전용
 #  하고 싶은 일을 글(또는 음성)로 쓰면, AI가 화면을 읽고
 #  한 단계씩 누르고 입력합니다.
 #
@@ -13,7 +13,7 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="4"
+VERSION="5"
 ADB="${ADB:-adb}"
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
 MODEL="${MEDIT_MODEL:-claude-opus-5-5}"   # 더 싸게: MEDIT_MODEL=claude-haiku-5-5
@@ -103,6 +103,16 @@ read_screen(){
 screen_for_ai(){  # AI에게 보낼 짧은 목록
   awk -F'|' '{ tag=""; if($4=="true") tag=tag" 누름"; if($5=="true") tag=tag" 입력칸"; if($6=="true") tag=tag" 비밀번호칸";
     printf "[%s] %s (%s%s)\n", $1, $2, $3, tag }' "$WORK/elements.txt" | mask_pii
+}
+# 화면 보안 검사: 다른 사용자 공간(듀얼 메신저·보안 폴더), 화면 공유·녹화·미러링, 외부·가상 화면이면 멈춤
+cur_user(){ "$ADB" shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus' | grep -oE ' u[0-9]+ ' | tr -d ' u'; }
+screen_guard(){  # 문제가 있으면 이유를 출력
+  local u; u=$(cur_user)
+  [ -n "$u" ] && [ "$u" != 0 ] && { echo "듀얼 메신저·보안 폴더 같은 다른 사용자 공간(u$u)의 앱이에요"; return; }
+  if "$ADB" shell dumpsys media_projection 2>/dev/null | grep -Eiq 'MediaProjection\{|mProjectionGrant=[^n]|Media Projection: [^n]'; then
+    echo "화면 공유·녹화가 켜져 있어요"; return; fi
+  if [ "${MEDIT_SKIP_DISPLAY_CHECK:-0}" != 1 ] && "$ADB" shell dumpsys display 2>/dev/null | grep -Eiq 'mDisplayId=[1-9][0-9]*.*(state ON|mState=ON)|WifiDisplay.*(connected|active)|mActiveDisplayState=CONNECTED'; then
+    echo "미러링·외부 화면(듀얼 스크린)이 연결돼 있어요"; return; fi
 }
 cur_app(){ "$ADB" shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | sed 's/.* \([a-zA-Z0-9_.]*\)\/.*/\1/'; }
 el(){ awk -F'|' -v n="$1" -v f="$2" '$1==n{print $f}' "$WORK/elements.txt"; }
@@ -401,6 +411,8 @@ RF=$(recipe_file "${GOAL_KEY:-$GOAL}"); : > "$REC_NEW"
 HIST=""; SHOT=""; IN_TOK=0; OUT_TOK=0; END=""; REPLAY_AT=""
 
 # 1) 저장된 순서가 있으면 AI 없이 먼저 실행
+WHY=$(screen_guard)
+[ -n "$WHY" ] && die "보안: $WHY. 끄고 다시 시켜 주세요."
 if [ $FORCE_NEW = 0 ] && [ -s "$RF" ]; then
   replay "$RF"; rc=$?
   case $rc in
@@ -424,6 +436,8 @@ if [ "$END" != stop ]; then
     if [ "$H" = "$LAST" ]; then SAME=$((SAME+1)); else SAME=0; LAST="$H"; fi
     [ $SAME -ge 4 ] && { warn "같은 화면에서 막혔어요. 직접 확인해 주세요."; END=stuck; learn_log "같은 화면 반복"; break; }
     APP=$(cur_app)
+    WHY=$(screen_guard)
+    if [ -n "$WHY" ]; then warn "보안: $WHY. 그동안은 화면을 읽지 않아요. 끄고 다시 시켜 주세요."; END=stop; break; fi
     if echo "$APP" | grep -Eiq "$BLOCK_APPS"; then
       warn "금융·비밀번호 앱($APP)이라 여기서는 제가 화면을 읽지 않아요. 직접 해 주세요."; END=stop; break
     fi
