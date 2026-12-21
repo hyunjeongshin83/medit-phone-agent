@@ -13,7 +13,7 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="12"
+VERSION="13"
 ADB="${ADB:-adb}"
 export ADB_MDNS_OPENSCREEN=1   # 무선 디버깅 주소 자동 찾기
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
@@ -55,6 +55,8 @@ check_tools(){
   for t in "$ADB" curl jq; do command -v "$t" >/dev/null 2>&1 || die "$t 이(가) 없어요. 설치안내 2단계를 해 주세요."; done
 }
 mdns_addr(){ "$ADB" mdns services 2>/dev/null | awk -v t="$1" '$0 ~ t {print $NF; exit}'; }
+# 같은 휴대폰 안에서 붙으므로 주소는 늘 127.0.0.1. 포트만 넣어도 되고, IP:포트를 넣어도 포트만 씀
+local_hp(){ local p; p=$(printf '%s' "$1" | tr -d ' ' | grep -oE '[0-9]+$'); [ -n "$p" ] && echo "127.0.0.1:$p"; }
 setup_wizard(){  # 페어링·연결을 한 번에
   "$ADB" version >/dev/null 2>&1 || die "adb가 고장 나 있어요. 'pkg upgrade -y'를 먼저 해 주세요."
   "$ADB" kill-server >/dev/null 2>&1
@@ -64,17 +66,23 @@ setup_wizard(){  # 페어링·연결을 한 번에
   echo "  2) 무선 디버깅 켜기 → '페어링 코드로 기기 페어링' 누르기"
   read -r -p "  3) 창에 보이는 6자리 코드 → " code
   local hp; hp=$(mdns_addr _adb-tls-pairing)
-  [ -z "$hp" ] && read -r -p "  창에 보이는 IP:포트 → " hp
+  [ -z "$hp" ] && read -r -p "  창에 보이는 포트 번호 (콜론 : 뒤 숫자) → " hp
+  hp=$(local_hp "$hp"); [ -z "$hp" ] && die "포트 번호를 못 읽었어요. 숫자만 넣어 주세요."
   echo "  페어링: $hp"
   "$ADB" pair "$hp" "$code" 2>&1 | sed 's/^/  adb: /'
   sleep 2
   auto_connect && { say "연결 완료! 이제 시키시면 돼요."; return; }
+  echo "  이제 무선 디버깅 첫 화면 'IP 주소 및 포트'의 콜론 : 뒤 숫자를 넣어 주세요 (페어링 포트와 달라요)."
+  local cp; read -r -p "  포트 → " cp; cp=$(local_hp "$cp")
+  [ -n "$cp" ] && "$ADB" connect "$cp" 2>&1 | sed 's/^/  adb: /'
+  "$ADB" get-state >/dev/null 2>&1 && { say "연결 완료! 이제 시키시면 돼요."; return; }
   die "연결 실패. 화면을 보내 주세요."
 }
 auto_connect(){  # 무선 디버깅 주소를 자동으로 찾아 연결
   "$ADB" get-state >/dev/null 2>&1 && return 0
   local c; c=$(mdns_addr _adb-tls-connect)
   [ -z "$c" ] && return 1
+  c=$(local_hp "$c")
   echo "  자동 연결: $c"; "$ADB" connect "$c" >/dev/null 2>&1; sleep 1
   "$ADB" get-state >/dev/null 2>&1
 }
@@ -83,14 +91,15 @@ check_adb(){
   "$ADB" get-state >/dev/null 2>&1 && return
   auto_connect && { echo "  연결됨 ✓"; return; }
   warn "휴대폰 연결이 안 됐어요."
-  echo "  설정 > 개발자 옵션 > 무선 디버깅 화면을 열고, 맨 위 'IP 주소 및 포트'를 그대로 적어 주세요."
-  echo "  (처음이면 'adb pair'로 페어링부터 해야 해요. 설치안내 6단계)"
-  read -r -p "  IP:포트 → " hp
+  echo "  처음이면 페어링부터: bash ~/medit_agent.sh --setup"
+  echo "  페어링을 했다면, 무선 디버깅 화면 'IP 주소 및 포트'의 콜론 : 뒤 숫자만 넣어 주세요."
+  read -r -p "  포트 → " hp
+  hp=$(local_hp "$hp"); [ -z "$hp" ] && die "포트 번호를 못 읽었어요. 숫자만 넣어 주세요."
   local out; out=$("$ADB" connect "$hp" 2>&1); echo "  adb: $out"
   "$ADB" get-state >/dev/null 2>&1 && { echo "  연결됨 ✓"; return; }
   case "$out" in
-    *refused*|*"failed to connect"*) die "주소가 맞지 않거나 무선 디버깅이 꺼졌어요. 화면의 포트를 다시 보고 넣어 주세요." ;;
-    *authenticate*|*unauthorized*|*"not paired"*) die "아직 페어링이 안 됐어요. 'adb pair IP:페어링포트'를 먼저 해 주세요." ;;
+    *refused*|*"failed to connect"*) die "포트가 맞지 않거나 무선 디버깅이 꺼졌어요. 와이파이가 켜져 있는지, 포트를 다시 보고 넣어 주세요." ;;
+    *authenticate*|*unauthorized*|*"not paired"*) die "아직 페어링이 안 됐어요. 'bash ~/medit_agent.sh --setup'으로 먼저 페어링해 주세요." ;;
     *) die "연결 실패. 위 'adb:' 줄을 화면째 보내 주세요." ;;
   esac
 }
