@@ -1,0 +1,56 @@
+# MedIT 폰 에이전트 (v3) 설치 — 한 번만
+
+준비: 안드로이드 11 이상, 와이파이
+
+1. **앱 2개** — F-Droid에서 `Termux`, `Termux:API` (둘 다 같은 곳에서)
+   - Termux:API를 열면 나오는 **DISABLE BATTERY OPTIMIZATIONS**를 눌러 허용
+2. **도구 설치** (Termux에 붙여넣기)
+   ```
+   pkg update -y && pkg install -y android-tools curl jq termux-api
+   ```
+3. **파일 권한** → 허용
+   ```
+   termux-setup-storage
+   ```
+4. **프로그램 받기**
+   ```
+   curl -fsSL https://raw.githubusercontent.com/hyunjeongshin83/medit-phone-agent/main/medit_agent.sh -o ~/medit_agent.sh
+   ```
+   (저장소가 공개일 때만 돼요. 안 되면 첨부 파일을 다운로드 폴더에 저장한 뒤 `cp /sdcard/Download/medit_agent.sh ~/`)
+5. **API 키 만들기** — 쓰실 쪽 하나 또는 둘 다
+   - Claude: console.anthropic.com > API Keys
+   - GPT: platform.openai.com > API keys
+   - 키는 채팅에 붙여 넣지 말고, 처음 실행할 때 프로그램이 물으면 거기에만 (휴대폰에만 저장)
+6. **무선 디버깅 페어링 (화면 분할)** — 위: 설정, 아래: Termux
+   - 설정 > 개발자 옵션 > 무선 디버깅 켜기 > 페어링 코드로 기기 페어링
+   - Termux: `adb pair IP:포트` → 6자리 코드
+7. **연결** — 무선 디버깅 화면 맨 위 IP:포트
+   ```
+   adb connect IP:포트
+   ```
+8. **알림 읽기 허용 (메일·카톡 기능)** — 설정 검색창에 `알림 접근` → `Termux:API` 켜기
+
+다음부터는 7번 연결 후 바로 시키기. (휴대폰을 껐다 켜면 포트가 바뀌어요)
+
+## 시키는 법
+```
+bash ~/medit_agent.sh "코레일톡에서 12월 21일 서울에서 경주 KTX 특실 조회해줘"
+```
+| 하고 싶은 것 | 명령 |
+|---|---|
+| 음성으로 시키기 | `bash ~/medit_agent.sh -v` |
+| GPT로 시키기 | `bash ~/medit_agent.sh --gpt "할 일"` |
+| 메일 알림 정리 | `bash ~/medit_agent.sh --mail "예매\|결제"` |
+| 카톡 알림 정리 | `bash ~/medit_agent.sh --kakao` |
+| 카톡 답장 초안 | `bash ~/medit_agent.sh --reply "방이름" "하고 싶은 말"` |
+| 저장된 순서 보기 | `bash ~/medit_agent.sh --list` |
+| 최신판 받기 | `bash ~/medit_agent.sh --update` |
+
+## 멈추는 곳 (직접 하셔야 해요)
+결제·구매·주문·예매하기·확정·보내기·전송·제출·약관 동의 버튼, 비밀번호·인증번호·카드번호 칸.
+
+## 알아 두기
+- 한 번 성공한 일은 순서를 기억해, 다음엔 AI 없이 실행하고 끝에 한 번만 확인해요. 막히면 AI가 고치고 다시 저장해요.
+- 메일·카톡 알림의 인증번호는 숫자를 가려요. 카톡 답장 초안을 만들 때만 그 방의 최근 메시지가 AI로 가요.
+- 성공할 때까지 반복 예매, ChatGPT·Claude 앱을 대신 조작하는 기능은 넣지 않았어요 (각 회사 약관 금지).
+- 비용: Claude Opus 5.5 기준 한 단계 약 1~2센트. 더 싸게: `MEDIT_MODEL=claude-haiku-5-5 bash ~/medit_agent.sh "할 일"`
