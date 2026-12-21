@@ -13,7 +13,7 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="13"
+VERSION="14"
 ADB="${ADB:-adb}"
 export ADB_MDNS_OPENSCREEN=1   # 무선 디버깅 주소 자동 찾기
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
@@ -60,10 +60,9 @@ local_hp(){ local p; p=$(printf '%s' "$1" | tr -d ' ' | grep -oE '[0-9]+$'); [ -
 setup_wizard(){  # 페어링·연결을 한 번에
   "$ADB" version >/dev/null 2>&1 || die "adb가 고장 나 있어요. 'pkg upgrade -y'를 먼저 해 주세요."
   "$ADB" kill-server >/dev/null 2>&1
-  say "개발자 옵션 화면을 열게요"
-  am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS >/dev/null 2>&1
-  echo "  1) 화면 분할로 Termux도 보이게 하세요"
-  echo "  2) 무선 디버깅 켜기 → '페어링 코드로 기기 페어링' 누르기"
+  say "페어링을 시작해요"
+  echo "  1) 분할 화면: 위에 Termux, 아래에 설정 > 개발자 옵션 > 무선 디버깅"
+  echo "  2) '페어링 코드로 기기 페어링'을 눌러 창을 띄운 채로 두세요"
   read -r -p "  3) 창에 보이는 6자리 코드 → " code
   local hp; hp=$(mdns_addr _adb-tls-pairing)
   [ -z "$hp" ] && read -r -p "  창에 보이는 포트 번호 (콜론 : 뒤 숫자) → " hp
