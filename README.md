@@ -1,4 +1,4 @@
-# MedIT 폰 에이전트 (v9) 설치 — 한 번만
+# MedIT 폰 에이전트 (v10) 설치 — 한 번만
 
 준비: 안드로이드 11 이상, 와이파이
 
@@ -64,7 +64,8 @@ bash ~/medit_agent.sh "코레일톡에서 12월 21일 서울에서 경주 KTX �
 | 맥주 1캔 | `bash ~/medit_agent.sh --log 맥주 1` |
 | 탄산 1캔 | `bash ~/medit_agent.sh --log 탄산 1` |
 | 당 (g, 모르면 1) | `bash ~/medit_agent.sh --log 당 30` |
-| 맥박 78 | `bash ~/medit_agent.sh --log 맥박 78` |
+| 맥박 78 (직접) | `bash ~/medit_agent.sh --log 맥박 78` |
+| 워치 심박 자동 읽기 | `bash ~/medit_agent.sh --pulse` (삼성 헬스 화면에서 읽음) |
 | 오늘 합계 | `bash ~/medit_agent.sh --today` |
 | 금주노트로 내보내기 | `bash ~/medit_agent.sh --export` |
 

@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # =============================================================
-#  MedIT 폰 에이전트 v9 (2026-12-21)  — Termux 전용
+#  MedIT 폰 에이전트 v10 (2026-12-21)  — Termux 전용
 #  하고 싶은 일을 글(또는 음성)로 쓰면, AI가 화면을 읽고
 #  한 단계씩 누르고 입력합니다.
 #
@@ -13,7 +13,7 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="9"
+VERSION="10"
 ADB="${ADB:-adb}"
 export ADB_MDNS_OPENSCREEN=1   # 무선 디버깅 주소 자동 찾기
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
@@ -416,6 +416,26 @@ today_summary(){
     printf "  오늘 소주 %d잔, 맥주 %d, 탄산 %d, 당 %d", c["soju"], c["beer"], c["soda"], c["sugar"];
     if (pn) printf ", 맥박 평균 %d (%d번)", p/pn, pn; printf "\n" }' "$EVENTS"
 }
+# 워치 심박 가져오기: 워치 → 삼성 헬스(자동 동기화) → 화면 글자를 휴대폰 안에서만 읽어 기록 (AI로 안 보냄)
+SHEALTH='com.sec.android.app.shealth'
+read_watch_pulse(){
+  check_tools; check_adb
+  "$ADB" shell pm list packages 2>/dev/null | grep -q "$SHEALTH" || die "삼성 헬스가 없어요. 어떤 워치인지 알려 주시면 그 앱에 맞출게요."
+  say "삼성 헬스에서 워치 심박을 읽어요 (AI로 안 보냄)"
+  "$ADB" shell monkey -p "$SHEALTH" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 5
+  local bpm="" i
+  for i in 1 2 3 4; do
+    read_screen
+    # '심박수' 바로 뒤의 숫자, 또는 'bpm'·'회/분'이 붙은 숫자
+    bpm=$(awk -F'|' 'f && $2 ~ /^[0-9]{2,3}$/ {print $2; exit} $2 ~ /심박|Heart rate/ {f=1}' "$WORK/elements.txt")
+    [ -z "$bpm" ] && bpm=$(cut -d'|' -f2 "$WORK/elements.txt" | grep -oE '[0-9]{2,3} ?(bpm|회/분)' | head -1 | grep -oE '^[0-9]+')
+    [ -n "$bpm" ] && break
+    do_scroll down; sleep 2
+  done
+  [ -z "$bpm" ] && die "화면에서 심박 숫자를 못 찾았어요. 삼성 헬스 첫 화면에 '심박수' 카드가 보이게 해 주세요."
+  log_event 맥박 "$bpm" "워치·삼성헬스"
+}
+
 export_events(){
   [ -s "$EVENTS" ] || die "내보낼 기록이 없어요."
   cp "$EVENTS" /sdcard/Download/medit_events.csv && say "다운로드 폴더에 medit_events.csv로 내보냈어요. 금연노트·금주노트에서 불러 쓰면 돼요."
@@ -448,6 +468,7 @@ usage(){
   bash medit_agent.sh --setup            무선 디버깅 페어링·연결 (처음 한 번, 이후엔 자동 연결)
   bash medit_agent.sh --devices          블루투스 기기(워치) 이름 보기
   bash medit_agent.sh --log 소주 2       기록: 소주·맥주·탄산·당·맥박 (예: --log 맥박 78), 휴대폰 안에만 저장
+  bash medit_agent.sh --pulse            워치 심박을 삼성 헬스에서 읽어 기록 (AI로 안 보냄)
   bash medit_agent.sh --today            오늘 기록 합계
   bash medit_agent.sh --export           기록을 다운로드 폴더로 내보내기 (금연노트·금주노트용)
   bash medit_agent.sh --see "할 일"      화면 사진도 AI에 보내기 (기본은 꺼짐, 개인정보 보호)
@@ -465,6 +486,7 @@ while :; do
     --devices) check_tools; check_adb; list_devices; exit 0 ;;
     --log) shift; log_event "$1" "$2" "$3"; today_summary; exit 0 ;;
     --today) today_summary; exit 0 ;;
+    --pulse) read_watch_pulse; today_summary; exit 0 ;;
     --export) export_events; exit 0 ;;
     --gpt) AI=gpt; shift ;;
     --see) ALLOW_SHOT=1; shift ;;
