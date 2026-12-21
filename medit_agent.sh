@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # =============================================================
-#  MedIT 폰 에이전트 v7 (2026-12-21)  — Termux 전용
+#  MedIT 폰 에이전트 v8 (2026-12-21)  — Termux 전용
 #  하고 싶은 일을 글(또는 음성)로 쓰면, AI가 화면을 읽고
 #  한 단계씩 누르고 입력합니다.
 #
@@ -13,8 +13,9 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="7"
+VERSION="8"
 ADB="${ADB:-adb}"
+export ADB_MDNS_OPENSCREEN=1   # 무선 디버깅 주소 자동 찾기
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
 MODEL="${MEDIT_MODEL:-claude-opus-5-5}"   # 더 싸게: MEDIT_MODEL=claude-haiku-5-5
 GPT_MODEL="${MEDIT_GPT_MODEL:-gpt-6.2-astra}"
@@ -53,9 +54,34 @@ die(){ warn "$*"; exit 1; }
 check_tools(){
   for t in "$ADB" curl jq; do command -v "$t" >/dev/null 2>&1 || die "$t 이(가) 없어요. 설치안내 2단계를 해 주세요."; done
 }
+mdns_addr(){ "$ADB" mdns services 2>/dev/null | awk -v t="$1" '$0 ~ t {print $NF; exit}'; }
+setup_wizard(){  # 페어링·연결을 한 번에
+  "$ADB" version >/dev/null 2>&1 || die "adb가 고장 나 있어요. 'pkg upgrade -y'를 먼저 해 주세요."
+  "$ADB" kill-server >/dev/null 2>&1
+  say "개발자 옵션 화면을 열게요"
+  am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS >/dev/null 2>&1
+  echo "  1) 화면 분할로 Termux도 보이게 하세요"
+  echo "  2) 무선 디버깅 켜기 → '페어링 코드로 기기 페어링' 누르기"
+  read -r -p "  3) 창에 보이는 6자리 코드 → " code
+  local hp; hp=$(mdns_addr _adb-tls-pairing)
+  [ -z "$hp" ] && read -r -p "  창에 보이는 IP:포트 → " hp
+  echo "  페어링: $hp"
+  "$ADB" pair "$hp" "$code" 2>&1 | sed 's/^/  adb: /'
+  sleep 2
+  auto_connect && { say "연결 완료! 이제 시키시면 돼요."; return; }
+  die "연결 실패. 화면을 보내 주세요."
+}
+auto_connect(){  # 무선 디버깅 주소를 자동으로 찾아 연결
+  "$ADB" get-state >/dev/null 2>&1 && return 0
+  local c; c=$(mdns_addr _adb-tls-connect)
+  [ -z "$c" ] && return 1
+  echo "  자동 연결: $c"; "$ADB" connect "$c" >/dev/null 2>&1; sleep 1
+  "$ADB" get-state >/dev/null 2>&1
+}
 check_adb(){
   "$ADB" version >/dev/null 2>&1 || die "adb가 고장 나 있어요. 'pkg upgrade -y'를 먼저 해 주세요."
   "$ADB" get-state >/dev/null 2>&1 && return
+  auto_connect && { echo "  연결됨 ✓"; return; }
   warn "휴대폰 연결이 안 됐어요."
   echo "  설정 > 개발자 옵션 > 무선 디버깅 화면을 열고, 맨 위 'IP 주소 및 포트'를 그대로 적어 주세요."
   echo "  (처음이면 'adb pair'로 페어링부터 해야 해요. 설치안내 6단계)"
@@ -412,6 +438,7 @@ usage(){
   bash medit_agent.sh --kakao            카톡 알림 정리 (대화방별)
   bash medit_agent.sh --reply "방" ["말"] 카톡 답장 초안 → 입력칸에 넣고 멈춤 (전송은 직접)
   bash medit_agent.sh --update           최신판 받기
+  bash medit_agent.sh --setup            무선 디버깅 페어링·연결 (처음 한 번, 이후엔 자동 연결)
   bash medit_agent.sh --devices          블루투스 기기(워치·일루마) 이름 보기
   bash medit_agent.sh --log 일루마 [개수] 흡연·음주 기록 (담배/일루마/술), 휴대폰 안에만 저장
   bash medit_agent.sh --today            오늘 기록 합계
@@ -427,6 +454,7 @@ while :; do
     --mail) shift; read_mail "$*"; exit 0 ;;
     --kakao) read_kakao; exit 0 ;;
     --update) self_update; exit 0 ;;
+    --setup) setup_wizard; exit 0 ;;
     --devices) check_tools; check_adb; list_devices; exit 0 ;;
     --log) shift; log_event "$1" "$2" "$3"; today_summary; exit 0 ;;
     --today) today_summary; exit 0 ;;
