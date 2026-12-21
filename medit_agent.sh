@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # =============================================================
-#  MedIT 폰 에이전트 v8 (2026-12-21)  — Termux 전용
+#  MedIT 폰 에이전트 v9 (2026-12-21)  — Termux 전용
 #  하고 싶은 일을 글(또는 음성)로 쓰면, AI가 화면을 읽고
 #  한 단계씩 누르고 입력합니다.
 #
@@ -13,7 +13,7 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="8"
+VERSION="9"
 ADB="${ADB:-adb}"
 export ADB_MDNS_OPENSCREEN=1   # 무선 디버깅 주소 자동 찾기
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
@@ -392,22 +392,29 @@ list_devices(){  # 블루투스로 짝지은 기기 이름 (주소는 가림)
     on && /^[^ ]/ {on=0}
     on && NF==0 {on=0}
     on { sub(/^ +/,""); sub(/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2} +/,""); sub(/^\[[^]]*\] */,""); if ($0!="") print "  - " $0 }'
-  echo "  (워치·일루마 이름이 보이면 알려 주세요. 그 기종에 맞춰 데이터 가져오는 걸 붙일게요)"
+  echo "  (워치 이름이 보이면 알려 주세요. 그 기종에 맞춰 데이터 가져오는 걸 붙일게요)"
 }
 log_event(){  # $1 종류 $2 양 $3 메모
   mkdir -p "$DATA"; [ -s "$EVENTS" ] || echo "time,type,amount,note" > "$EVENTS"
   local t="$1" n="${2:-1}" note
   note=$(printf '%s' "$3" | tr ',\n' '  ')
-  case "$t" in 담배|흡연|smoke) t=smoke ;; 일루마|iluma|아이코스|iqos) t=smoke_iluma ;; 술|음주|drink) t=drink ;;
-    *) die "종류는 담배·일루마·술 중에서 적어 주세요. 예: --log 일루마" ;; esac
+  case "$t" in
+    소주|soju) t=soju ;;          # 잔
+    맥주|beer) t=beer ;;          # 잔·캔
+    탄산|탄산음료|soda) t=soda ;; # 캔·병
+    당|설탕|sugar) t=sugar ;;     # g (모르면 1=한 번)
+    맥박|심박|pulse) t=pulse ;;   # 분당 횟수
+    *) die "종류는 소주·맥주·탄산·당·맥박 중에서 적어 주세요. 예: --log 소주 2" ;;
+  esac
   echo "$(date '+%F %T'),$t,$n,$note" >> "$EVENTS"
-  say "기록했어요: $t $n"
+  say "기록했어요: $1 $n"
 }
 today_summary(){
   [ -s "$EVENTS" ] || { say "아직 기록이 없어요."; return; }
   local d; d=$(date +%F)
-  awk -F, -v d="$d" 'NR>1 && index($1,d)==1 {c[$2]+=$3} END{
-    printf "  오늘 담배 %d, 일루마 %d, 술 %d\n", c["smoke"], c["smoke_iluma"], c["drink"] }' "$EVENTS"
+  awk -F, -v d="$d" 'NR>1 && index($1,d)==1 { if ($2=="pulse") {p+=$3; pn++} else c[$2]+=$3 } END{
+    printf "  오늘 소주 %d잔, 맥주 %d, 탄산 %d, 당 %d", c["soju"], c["beer"], c["soda"], c["sugar"];
+    if (pn) printf ", 맥박 평균 %d (%d번)", p/pn, pn; printf "\n" }' "$EVENTS"
 }
 export_events(){
   [ -s "$EVENTS" ] || die "내보낼 기록이 없어요."
@@ -439,8 +446,8 @@ usage(){
   bash medit_agent.sh --reply "방" ["말"] 카톡 답장 초안 → 입력칸에 넣고 멈춤 (전송은 직접)
   bash medit_agent.sh --update           최신판 받기
   bash medit_agent.sh --setup            무선 디버깅 페어링·연결 (처음 한 번, 이후엔 자동 연결)
-  bash medit_agent.sh --devices          블루투스 기기(워치·일루마) 이름 보기
-  bash medit_agent.sh --log 일루마 [개수] 흡연·음주 기록 (담배/일루마/술), 휴대폰 안에만 저장
+  bash medit_agent.sh --devices          블루투스 기기(워치) 이름 보기
+  bash medit_agent.sh --log 소주 2       기록: 소주·맥주·탄산·당·맥박 (예: --log 맥박 78), 휴대폰 안에만 저장
   bash medit_agent.sh --today            오늘 기록 합계
   bash medit_agent.sh --export           기록을 다운로드 폴더로 내보내기 (금연노트·금주노트용)
   bash medit_agent.sh --see "할 일"      화면 사진도 AI에 보내기 (기본은 꺼짐, 개인정보 보호)

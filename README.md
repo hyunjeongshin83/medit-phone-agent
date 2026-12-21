@@ -1,4 +1,4 @@
-# MedIT 폰 에이전트 (v8) 설치 — 한 번만
+# MedIT 폰 에이전트 (v9) 설치 — 한 번만
 
 준비: 안드로이드 11 이상, 와이파이
 
@@ -56,16 +56,19 @@ bash ~/medit_agent.sh "코레일톡에서 12월 21일 서울에서 경주 KTX �
 ## 멈추는 곳 (직접 하셔야 해요)
 결제·구매·주문·예매하기·확정·보내기·전송·제출·약관 동의 버튼, 비밀번호·인증번호·카드번호 칸.
 
-## 금연·음주 기록 (v6)
+## 음주·탄산·당·맥박 기록 (v9)
 | 하고 싶은 것 | 명령 |
 |---|---|
-| 워치·일루마 기기 이름 보기 | `bash ~/medit_agent.sh --devices` |
-| 일루마 1개 피움 기록 | `bash ~/medit_agent.sh --log 일루마` |
-| 술 2잔 기록 | `bash ~/medit_agent.sh --log 술 2` |
+| 워치 이름 보기 | `bash ~/medit_agent.sh --devices` |
+| 소주 2잔 | `bash ~/medit_agent.sh --log 소주 2` |
+| 맥주 1캔 | `bash ~/medit_agent.sh --log 맥주 1` |
+| 탄산 1캔 | `bash ~/medit_agent.sh --log 탄산 1` |
+| 당 (g, 모르면 1) | `bash ~/medit_agent.sh --log 당 30` |
+| 맥박 78 | `bash ~/medit_agent.sh --log 맥박 78` |
 | 오늘 합계 | `bash ~/medit_agent.sh --today` |
-| 금연노트·금주노트로 내보내기 | `bash ~/medit_agent.sh --export` |
+| 금주노트로 내보내기 | `bash ~/medit_agent.sh --export` |
 
-기록은 휴대폰 안 `~/medit_data/events.csv`에만 쌓이고 AI로 보내지 않아요. 금연·음주 판정은 금연노트·금주노트에서 해요.
+기록은 휴대폰 안 `~/medit_data/events.csv`에만 쌓이고 AI로 보내지 않아요. 판정은 금주노트에서 해요.
 
 ## 개인정보 보호 (v4)
 - AI로 보내기 전에 화면 글자에서 전화번호·이메일·주민번호·카드번호·계좌번호·긴 숫자를 가려요.
