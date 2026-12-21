@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # =============================================================
-#  MedIT 폰 에이전트 v5 (2026-12-21)  — Termux 전용
+#  MedIT 폰 에이전트 v6 (2026-12-21)  — Termux 전용
 #  하고 싶은 일을 글(또는 음성)로 쓰면, AI가 화면을 읽고
 #  한 단계씩 누르고 입력합니다.
 #
@@ -13,7 +13,7 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="5"
+VERSION="6"
 ADB="${ADB:-adb}"
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
 MODEL="${MEDIT_MODEL:-claude-opus-5-5}"   # 더 싸게: MEDIT_MODEL=claude-haiku-5-5
@@ -350,6 +350,37 @@ $(cat "$WORK/room.txt" 2>/dev/null)
   GOAL_KEY="카톡답장:$room"
 }
 
+# ---------- 금연·음주 데이터 모으기 (휴대폰 안에만 저장, AI로 보내지 않음) ----------
+DATA="$HOME/medit_data"; EVENTS="$DATA/events.csv"
+list_devices(){  # 블루투스로 짝지은 기기 이름 (주소는 가림)
+  say "블루투스로 짝지은 기기예요"
+  "$ADB" shell dumpsys bluetooth_manager 2>/dev/null | awk '
+    /Bonded devices:/ {on=1; next}
+    on && /^[^ ]/ {on=0}
+    on && NF==0 {on=0}
+    on { sub(/^ +/,""); sub(/^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2} +/,""); sub(/^\[[^]]*\] */,""); if ($0!="") print "  - " $0 }'
+  echo "  (워치·일루마 이름이 보이면 알려 주세요. 그 기종에 맞춰 데이터 가져오는 걸 붙일게요)"
+}
+log_event(){  # $1 종류 $2 양 $3 메모
+  mkdir -p "$DATA"; [ -s "$EVENTS" ] || echo "time,type,amount,note" > "$EVENTS"
+  local t="$1" n="${2:-1}" note
+  note=$(printf '%s' "$3" | tr ',\n' '  ')
+  case "$t" in 담배|흡연|smoke) t=smoke ;; 일루마|iluma|아이코스|iqos) t=smoke_iluma ;; 술|음주|drink) t=drink ;;
+    *) die "종류는 담배·일루마·술 중에서 적어 주세요. 예: --log 일루마" ;; esac
+  echo "$(date '+%F %T'),$t,$n,$note" >> "$EVENTS"
+  say "기록했어요: $t $n"
+}
+today_summary(){
+  [ -s "$EVENTS" ] || { say "아직 기록이 없어요."; return; }
+  local d; d=$(date +%F)
+  awk -F, -v d="$d" 'NR>1 && index($1,d)==1 {c[$2]+=$3} END{
+    printf "  오늘 담배 %d, 일루마 %d, 술 %d\n", c["smoke"], c["smoke_iluma"], c["drink"] }' "$EVENTS"
+}
+export_events(){
+  [ -s "$EVENTS" ] || die "내보낼 기록이 없어요."
+  cp "$EVENTS" /sdcard/Download/medit_events.csv && say "다운로드 폴더에 medit_events.csv로 내보냈어요. 금연노트·금주노트에서 불러 쓰면 돼요."
+}
+
 # ---------- 자동 업데이트 ----------
 self_update(){
   local me; me=$(readlink -f "$0")
@@ -374,6 +405,10 @@ usage(){
   bash medit_agent.sh --kakao            카톡 알림 정리 (대화방별)
   bash medit_agent.sh --reply "방" ["말"] 카톡 답장 초안 → 입력칸에 넣고 멈춤 (전송은 직접)
   bash medit_agent.sh --update           최신판 받기
+  bash medit_agent.sh --devices          블루투스 기기(워치·일루마) 이름 보기
+  bash medit_agent.sh --log 일루마 [개수] 흡연·음주 기록 (담배/일루마/술), 휴대폰 안에만 저장
+  bash medit_agent.sh --today            오늘 기록 합계
+  bash medit_agent.sh --export           기록을 다운로드 폴더로 내보내기 (금연노트·금주노트용)
   bash medit_agent.sh --see "할 일"      화면 사진도 AI에 보내기 (기본은 꺼짐, 개인정보 보호)
 U
 }
@@ -385,6 +420,10 @@ while :; do
     --mail) shift; read_mail "$*"; exit 0 ;;
     --kakao) read_kakao; exit 0 ;;
     --update) self_update; exit 0 ;;
+    --devices) check_tools; check_adb; list_devices; exit 0 ;;
+    --log) shift; log_event "$1" "$2" "$3"; today_summary; exit 0 ;;
+    --today) today_summary; exit 0 ;;
+    --export) export_events; exit 0 ;;
     --gpt) AI=gpt; shift ;;
     --see) ALLOW_SHOT=1; shift ;;
     --claude) AI=claude; shift ;;
