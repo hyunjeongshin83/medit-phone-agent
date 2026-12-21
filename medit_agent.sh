@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # =============================================================
-#  MedIT 폰 에이전트 v6 (2026-12-21)  — Termux 전용
+#  MedIT 폰 에이전트 v7 (2026-12-21)  — Termux 전용
 #  하고 싶은 일을 글(또는 음성)로 쓰면, AI가 화면을 읽고
 #  한 단계씩 누르고 입력합니다.
 #
@@ -13,7 +13,7 @@
 #        절대 하지 않고 멈춰서 넘겨 드립니다.
 # =============================================================
 
-VERSION="6"
+VERSION="7"
 ADB="${ADB:-adb}"
 AI="${MEDIT_AI:-claude}"                  # claude 또는 gpt  (예: MEDIT_AI=gpt 또는 --gpt)
 MODEL="${MEDIT_MODEL:-claude-opus-5-5}"   # 더 싸게: MEDIT_MODEL=claude-haiku-5-5
@@ -54,12 +54,19 @@ check_tools(){
   for t in "$ADB" curl jq; do command -v "$t" >/dev/null 2>&1 || die "$t 이(가) 없어요. 설치안내 2단계를 해 주세요."; done
 }
 check_adb(){
+  "$ADB" version >/dev/null 2>&1 || die "adb가 고장 나 있어요. 'pkg upgrade -y'를 먼저 해 주세요."
   "$ADB" get-state >/dev/null 2>&1 && return
   warn "휴대폰 연결이 안 됐어요."
-  echo "  설정 > 개발자 옵션 > 무선 디버깅 화면 맨 위의 IP 주소:포트를 입력하세요."
-  read -r -p "  예) 192.168.0.5:41234 → " hp
-  "$ADB" connect "$hp" >/dev/null 2>&1
-  "$ADB" get-state >/dev/null 2>&1 || die "연결 실패. 설치안내 5~6단계를 다시 봐 주세요."
+  echo "  설정 > 개발자 옵션 > 무선 디버깅 화면을 열고, 맨 위 'IP 주소 및 포트'를 그대로 적어 주세요."
+  echo "  (처음이면 'adb pair'로 페어링부터 해야 해요. 설치안내 6단계)"
+  read -r -p "  IP:포트 → " hp
+  local out; out=$("$ADB" connect "$hp" 2>&1); echo "  adb: $out"
+  "$ADB" get-state >/dev/null 2>&1 && { echo "  연결됨 ✓"; return; }
+  case "$out" in
+    *refused*|*"failed to connect"*) die "주소가 맞지 않거나 무선 디버깅이 꺼졌어요. 화면의 포트를 다시 보고 넣어 주세요." ;;
+    *authenticate*|*unauthorized*|*"not paired"*) die "아직 페어링이 안 됐어요. 'adb pair IP:페어링포트'를 먼저 해 주세요." ;;
+    *) die "연결 실패. 위 'adb:' 줄을 화면째 보내 주세요." ;;
+  esac
 }
 ask_key(){  # $1 파일 $2 이름
   if [ ! -s "$1" ]; then
